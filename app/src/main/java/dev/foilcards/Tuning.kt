@@ -44,7 +44,7 @@ fun tuningsOf(foil: Foil): List<Pair<Tuning, Int>> {
         Foil.ETCHED, Foil.GOLD, Foil.FIRST_PLACE -> listOf(strength, color, size(R.string.tune_grain_size), light, speed, angle)
         Foil.SILVER, Foil.METAL_CARD, Foil.GILDED, Foil.RAISED, Foil.METALLIC_INK, Foil.METALLIC_LINES ->
             listOf(strength, light, speed)
-        Foil.TEXTURED -> listOf(strength, size(R.string.tune_groove_spacing), light, speed)
+        Foil.TEXTURED -> listOf(strength, color, size(R.string.tune_rib_spacing), light, speed, angle)
         Foil.OIL_SLICK -> listOf(strength, color, lines, speed, angle)
         Foil.STEP_AND_COMPLEAT -> listOf(strength, color, size(R.string.tune_symbol_size), rainbow, speed, angle)
         Foil.HALO -> listOf(strength, color, size(R.string.tune_band_width), light, speed, angle)

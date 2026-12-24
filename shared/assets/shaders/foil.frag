@@ -445,14 +445,57 @@ vec3 vivid(vec2 mm, vec2 slope) {
     return (0.38 + 1.1 * rainbow(phase)) * (0.62 + 1.2 * lamp(mm, slope, 0.45));
 }
 
-// A metallic sheen without a rainbow. The black parts are pressed into the card, so their rims catch the
-// light on one side and lie in shade on the other. Fine lines run along inside them.
-vec3 textured(vec2 mm, vec2 slope, float groove) {
-    vec2 at = onPattern(mm);
-    float line = sin((at.x * 0.6 + at.y + 3.0 * noise(at * 0.09)) * 9.0);
-    vec2 facing = normalize(vec2(0.45, 0.85) + 1.2 * tilt);
-    float rim = dot(slope, facing) + 0.05 * line * groove;
-    return vec3(0.74 + 0.85 * lamp(mm, slope * 0.8, 0.26) + 2.4 * rim * (0.45 + 0.55 * lamp(mm, vec2(0.0), 0.5)));
+// Fine raised ribs that run the way the map says, like the lines of a fingerprint. Every point is near a few patches of
+// ribs of its own, which mix. Returns how much the card leans here, from -1 on one side of a rib to 1 on the other.
+float ribs(vec2 mm, vec2 across) {
+    const float PATCH = 0.95, SPACING = 0.38;
+    vec2 g = mm / PATCH, id = floor(g);
+    vec2 wave = vec2(0.0);
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        vec2 c = id + vec2(x, y);
+        vec2 to = g - c - vec2(hash(c + 5.1), hash(c + 63.7));
+        float phase = 6.28318 * (dot(to, across) * PATCH / SPACING + hash(c + 29.3));
+        wave += max(1.0 - dot(to, to) / 1.4, 0.0) * vec2(cos(phase), sin(phase));
+    }
+    return wave.x / max(length(wave), 0.25);
+}
+
+// Textured foil: one broad rainbow over quiet metal and a silver shine further on. Both are smooth where the ribs are
+// shallow and break up where they are deep. The last value is how much of the light is one of these. flow is the
+// direction of the ribs from the map, as twice its angle, and longer for deeper ribs. At 0.3 the metal is smooth. Where it is 0, in most text boxes,
+// the metal is matte: a fine grain that only shines grey.
+vec4 textured(vec2 mm, vec2 flow) {
+    float turn = 0.5 * atan(flow.y, flow.x), depth = smoothstep(0.30, 0.95, length(flow));
+    vec2 across = vec2(-sin(turn), cos(turn));
+    float rib = ribs(mm / (1.0 + uSize), across);
+    float speck = noise(mm * 3.6) * noise(mm * 7.0 + 9.0) * 4.0;
+    vec2 toLight = vec2(0.16, 0.98), lean = turned(across) * rib * depth;
+    float width = 1.0 + uWidth, period = 1.7 * max(1.0, width);
+    float d = dot(fromMiddle(mm) + (0.06 + 0.05 * speck) * lean, toLight) + dot(tilt, vec2(0.75, -1.05));
+
+    float u = centred(d + 0.10, period) / (0.44 * width) + 0.5;
+    float inside = smoothstep(-0.30, 0.25, u) * (1.0 - smoothstep(0.75, 1.40, u));
+    // Little green, and more yellow and orange.
+    u = clamp(u, 0.0, 1.05);
+    vec3 color = 0.03 + 1.28 * pow(rainbow(mix(0.40, 1.01, u) + 0.07 * sin(3.14159 * min(u * u, 1.0))), vec3(1.2));
+    color = mix(color, vec3(0.95, 0.88, 0.62), 0.36 * depth);
+    float flank = smoothstep(-0.9, 0.9, rib * sign(dot(turned(across), vec2(0.45, 0.89))));
+    float relief = mix(1.0, (0.10 + 1.05 * flank) * (0.60 + 0.50 * speck), depth);
+
+    float shine = 0.85 * exp(-pow(centred(d + 0.80, period) / (0.20 * width), 2.0)) + 0.10 * depth;
+    shine *= mix(0.55, flank * (0.5 + 0.6 * speck), depth);
+    float beam = mix(0.80, 1.0, depth) * inside * relief;
+    vec3 silver = vec3(0.98, 0.92, 0.82);
+
+    float matte = 1.0 - smoothstep(0.06, 0.20, length(flow));
+    float grain = 0.40 * noise(mm * 5.0) + 0.35 * noise(rotated(mm, vec2(0.80, 0.60)) * 8.5) + 0.25 * noise(rotated(mm, vec2(0.28, 0.96)) * 13.0);
+    float wide = exp(-pow(centred(d + 0.72, period) / (0.27 * width), 2.0));
+    shine = mix(shine, (0.03 + 0.97 * wide) * (0.30 + 0.75 * smoothstep(0.32, 0.74, grain)), matte);
+    silver = mix(silver, vec3(1.75, 1.85, 2.05), matte);
+    beam *= 1.0 - 0.90 * matte;
+    // Without light it is darker than print.
+    float all = beam + shine + 0.50 * matte;
+    return vec4(tinted((color * beam + silver * shine) / max(all, 0.001)), clamp(all * (1.0 + uStrength), 0.0, 1.0));
 }
 
 // Facet foil: the grey of the map says how a shard leans, so each one flashes at an angle of its own.
@@ -619,7 +662,7 @@ void main() {
         // Foil is as flat as the card, so more or less ink over it only makes it weaker or stronger. Paint on top of
         // the card and grooves in it have edges that lean and catch the light on one side.
         vec2 slope = 0.45 * rise(BLUE, 1.6);
-        bool relief = uFoil == ETCHED || uFoil == OIL_SLICK || uFoil == TEXTURED || uFoil == GILDED || uFoil == RAISED || uFoil == METAL_CARD;
+        bool relief = uFoil == ETCHED || uFoil == OIL_SLICK || uFoil == GILDED || uFoil == RAISED || uFoil == METAL_CARD;
         if (!relief) slope = vec2(0.0);
         // These are bumps on the card, so they lean the other way.
         if (uFoil == GILDED) slope *= -1.6;
@@ -645,7 +688,8 @@ void main() {
         switch (uFoil) {
             case SURGE:
             case RIPPLE:
-                streaks = uFoil == SURGE ? surge(mm) : ripple(mm);
+            case TEXTURED:
+                streaks = uFoil == SURGE ? surge(mm) : uFoil == RIPPLE ? ripple(mm) : textured(mm, map.gb * 2.0 - 1.0);
                 light = mix(vec3(0.74), 1.45 * streaks.rgb, 0.85 * streaks.a);
                 break;
             case GALAXY: light = galaxy(mm, slope); break;
@@ -658,7 +702,6 @@ void main() {
             case FRACTURE: light = calm(fracture(mm, slope), 0.45, mm); break;
             case DOUBLE_RAINBOW: light = calm(doubleRainbow(mm, slope), 0.55, mm); break;
             case RAINBOW: light = calm(vivid(mm, slope), 0.50, mm); break;
-            case TEXTURED: light = textured(mm, slope, map.g); break;
             case MANA: light = grainySilver(mm, slope); break;
             case FIRST_PLACE: light = calm(gold(mm, slope), 0.70, mm); break;
             case DRAGONSCALE:
@@ -672,8 +715,8 @@ void main() {
             case VAULT: light = vault(mm, slope); break;
             default: light = traditional(mm, slope);
         }
-        // Surge and ripple have done this to their streaks already. The light of oil slick is added to the card, so there 0 is none.
-        if (uFoil != SURGE && uFoil != RIPPLE) {
+        // Those with streaks have done this to them already. The light of oil slick is added to the card, so there 0 is none.
+        if (uFoil != SURGE && uFoil != RIPPLE && uFoil != TEXTURED) {
             float none = uFoil == OIL_SLICK ? 0.0 : QUIET;
             light = max(none + (1.0 + uStrength) * (tinted(light) - none), 0.0);
         }
@@ -697,15 +740,13 @@ void main() {
             if (uFoil == MANA) under = 1.5 * beams(mm, 2.2 * varnishLean());
             lit = lit * (1.0 + 0.9 * beam) + 0.85 * beam;
         }
-        // Streaks and rings are bright enough to show over dark ink.
-        if (uFoil == SURGE || uFoil == RIPPLE) lit += (uFoil == SURGE ? 0.42 : mix(1.20, 0.45, grey)) * streaks.a * streaks.rgb;
+        // Streaks, rings and beams are bright enough to show over dark ink.
+        if (uFoil == SURGE || uFoil == RIPPLE || uFoil == TEXTURED) lit += (uFoil == SURGE ? 0.42 : uFoil == TEXTURED ? mix(0.18, 0.42, grey) : mix(1.20, 0.45, grey)) * streaks.a * streaks.rgb;
         if (uFoil == EMBOSSED) under = 0.35 * max(light - QUIET, 0.0);
         // The large logo on embossed cards reflects by itself, also where the print under it is dark.
         if (uFoil == EMBOSSED) lit = mix(lit, 0.62 * lit + 0.42 * light * light, map.g * (1.0 - 0.55 * smoothstep(0.55, 0.85, grey)));
         // The shards are mirrors, brighter than any foil under ink.
         if (uFoil == FACET) lit += 0.30 * inShard * max(light - 0.9, 0.0);
-        // Pressed grooves shine a little by themselves, because they are printed black.
-        if (uFoil == TEXTURED) lit += 0.13 * map.g * max(light - 0.55, 0.0);
         // Confetti flakes flash over dark ink too, such as the text box of borderless cards.
         if (uFoil == CONFETTI) lit += 0.30 * max(light - QUIET, 0.0) + 0.05 * light;
         lit = clipped(lit);

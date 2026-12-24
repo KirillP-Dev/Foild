@@ -1,5 +1,6 @@
 package dev.foilcards
 
+import kotlin.math.hypot
 
 private val BUSY = setOf(Foil.SURGE, Foil.CONFETTI, Foil.FRACTURE)
 /** These have beams or rings bright enough to cross the frame and the text box. */
@@ -16,7 +17,7 @@ private val BEAMS = setOf(Foil.DRAGONSCALE, Foil.MANA, Foil.RIPPLE)
  * green is metallic or neon ink or a foil pattern, and blue is a smoothed copy of red that the shader uses as height.
  *
  * [pattern] is a picture of the same size with the scales of dragonscale foil or the symbols of mana foil in
- * white. It goes in green.
+ * white. It goes in green. For textured foil it says which way the ribs run.
  *
  * [watermark] has the symbol behind the rules text in white. No white ink lies under it, so it shines far more than the
  * rest of the text box. The text on top of it doesn't.
@@ -137,11 +138,9 @@ fun foilMap(
                 val ink = panel * step(0.35f, 0.55f, around!![i]) * (1 - step(0.15f, 0.45f, light[i]))
                 open[i] = maxOf(usual, 0.85f * marked * (1 - step(0.55f, 0.75f, light[i]) * panel * 0.3f) * (1 - ink))
             }
-            // The grooves run where the picture and the frame are black, never through the text.
-            Foil.TEXTURED -> {
-                metal[i] = (art + frame) * (1 - step(0.08f, 0.30f, light[i]))
-                open[i] = maxOf(usual, 0.55f * metal[i], 0.70f * art * step(0.06f, 0.14f, light[i]))
-            }
+            // The ribs are pressed into the whole card, so they shine through black ink too.
+            Foil.TEXTURED -> open[i] = maxOf(usual, 0.65f + 0.25f * art * artOpen - 0.30f * (panel + border)) *
+                (1 - 0.6f * panel * step(0.55f, 0.75f, light[i]))
             Foil.GOLD -> metal[i] = goldness(image[i])
             // Twinkles through every ink, so the shader needs to know nothing but where the paper ends.
             Foil.DAZZLE, Foil.METAL_CARD -> open[i] = 1f
@@ -154,17 +153,82 @@ fun foilMap(
         if (pattern != null && foil != Foil.METALLIC_LINES) metal[i] = marked
     }
     scan?.copyInto(open)
+    if (foil == Foil.TEXTURED) {
+        // Only these have ribs on the frame and in the text box too.
+        val everywhere = card.varnish?.startsWith("ribs/otp") == true
+        val (alongX, alongY) = ribs(light, regions, pattern, everywhere, width, height)
+        val matte = if (everywhere) BooleanArray(size) else textBoxes(regions, width, height)
+        return IntArray(size) { i ->
+            val g = if (matte[i]) 0.5f else alongX[i]
+            val b = if (matte[i]) 0.5f else alongY[i]
+            BLACK or (byte(open[i]) shl 16) or (byte(g) shl 8) or byte(b)
+        }
+    }
     val height3d = when (foil) {
         Foil.GILDED, Foil.RAISED -> metal
         // Engraved: the lighter, the higher.
         Foil.METAL_CARD -> light
-        Foil.TEXTURED -> FloatArray(size) { 1 - metal[it] }
         else -> open
     }
-    val relief = blur(height3d, width, height, if (foil == Foil.TEXTURED) 1 else 2)
+    val relief = blur(height3d, width, height, 2)
     return IntArray(size) { i ->
         BLACK or (byte(open[i]) shl 16) or (byte(metal[i]) shl 8) or byte(relief[i])
     }
+}
+
+/**
+ * Which way the ribs of textured foil run. As the cosine and sine of twice the angle, moved to 0..1, because a rib has no
+ * front end. [traced] has them in red and green as seen in the scan of the card, shorter where the scan is
+ * unclear. There they follow the shapes in the artwork, and run smoothly on where it has none. The deeper the ribs, the
+ * longer the result.
+ */
+private fun ribs(light: FloatArray, regions: IntArray, traced: IntArray?, onFrame: Boolean, width: Int, height: Int): Pair<FloatArray, FloatArray> {
+    val soft = blur(light, width, height, 2)
+    val x = FloatArray(light.size)
+    val y = FloatArray(light.size)
+    for (row in 1 until height - 1) for (column in 1 until width - 1) {
+        val i = row * width + column
+        val right = soft[i + 1] - soft[i - 1]
+        val down = soft[i + width] - soft[i - width]
+        val art = red(regions[i])
+        x[i] = art * (down * down - right * right)
+        y[i] = -2 * art * right * down
+    }
+    val near = width / 24
+    val wideX = blur(blur(x, width, height, near), width, height, near * 4)
+    val wideY = blur(blur(y, width, height, near), width, height, near * 4)
+    val nearX = blur(blur(x, width, height, near), width, height, near)
+    val nearY = blur(blur(y, width, height, near), width, height, near)
+    for (i in light.indices) {
+        var a = nearX[i] + 0.3f * wideX[i] + 1e-6f
+        var b = nearY[i] + 0.3f * wideY[i]
+        if (traced != null) {
+            val guess = 0.15f / hypot(a, b)
+            a = a * guess + 2 * red(traced[i]) - 1
+            b = b * guess + 2 * green(traced[i]) - 1
+        }
+        val depth = 0.3f + 0.7f * (if (traced == null) 0.6f else blue(traced[i])) * (if (onFrame) 1f else red(regions[i]))
+        val scale = 0.5f * depth / hypot(a, b).coerceAtLeast(1e-9f)
+        x[i] = 0.5f + a * scale
+        y[i] = 0.5f + b * scale
+    }
+    return x to y
+}
+
+/** The boxes that are too high to be the bar of a name or type. */
+private fun textBoxes(regions: IntArray, width: Int, height: Int): BooleanArray {
+    val result = BooleanArray(regions.size)
+    for (column in 0 until width) {
+        var top = 0
+        for (row in 0..height) {
+            if (row < height && blue(regions[row * width + column]) - red(regions[row * width + column]) > 0.5f) continue
+            if (row - top > height / 12) for (inside in top until row) result[inside * width + column] = true
+            top = row + 1
+        }
+    }
+    // The arrow of a double-faced card is lower than a box, but belongs to the one on its left.
+    for (i in regions.indices) if (i % width > 0 && result[i - 1] && blue(regions[i]) - red(regions[i]) > 0.5f) result[i] = true
+    return result
 }
 
 private fun byte(v: Float) = (v.coerceIn(0f, 1f) * 255 + 0.5f).toInt()

@@ -258,7 +258,7 @@ class CardTest {
     @Test fun `double faced cards have an icon, and a strip when both sides can be cast`() {
         fun marks(layout: String, frame: String = "2015") = card(""""layout":"$layout","frame":"$frame"""")!!.faceMarks
         assertEquals(FaceMarks.ICON_AND_STRIP, marks("modal_dfc"))
-        assertEquals(FaceMarks.ICON, marks("transform"))
+        assertEquals(FaceMarks.ICON_AND_ARROW, marks("transform"))
         assertEquals(FaceMarks.NONE, marks("normal"))
         assertEquals(FaceMarks.NONE, marks("transform", "2003"))
     }

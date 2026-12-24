@@ -88,7 +88,7 @@ class FoilMapTest {
     }
 
     @Test fun `black ink lets no foil through`() {
-        // Dazzle dots twinkle through black, metal cards have no ink, and the grooves of textured foil are where it is black.
+        // Dazzle dots twinkle through black, metal cards have no ink, and textured foil has its ribs in the whole card.
         val others = setOf(Foil.GILDED, Foil.METALLIC_INK, Foil.METALLIC_LINES, Foil.DAZZLE, Foil.METAL_CARD, Foil.TEXTURED)
         for (foil in Foil.entries - others) for (region in listOf(art, frame, panel, black)) {
             assertEquals("$foil", 0 to 0, map(black, black, region, foil)[0])
@@ -154,12 +154,14 @@ class FoilMapTest {
         assertTrue("$text $paper $box", text < 20 && paper > 130 && box > 180)
     }
 
-    @Test fun `textured foil has its grooves in black art and not in the text box`() {
-        val grey = 0xFF909090.toInt()
-        assertEquals(255, map(black, grey, 0xFFFF0000.toInt(), Foil.TEXTURED)[0].second)
-        assertEquals(0, map(grey, black, 0xFFFF0000.toInt(), Foil.TEXTURED)[0].second)
-        assertEquals(0 to 0, map(black, grey, panel, Foil.TEXTURED)[0])
-        assertEquals(0 to 0, map(black, grey, black, Foil.TEXTURED)[0])
+    @Test fun `ribs of textured foil run along an edge in the art, through black too`() {
+        val image = IntArray(3600) { if (it % 60 < 30) black else 0xFF909090.toInt() }
+        val result = foilMap(image, IntArray(3600) { art }, 60, 60, card, Foil.TEXTURED)
+        for (x in listOf(26, 34)) {
+            val at = result[30 * 60 + x]
+            // The edge is upright: twice its angle is 180 degrees, whose cosine is -1, here for ribs 0.7 deep.
+            assertTrue("$x", (at shr 16 and 255) > 100 && (at shr 8 and 255) in 36..42 && (at and 255) in 120..136)
+        }
     }
 
     @Test fun `gold cards reflect only where they are gold`() {

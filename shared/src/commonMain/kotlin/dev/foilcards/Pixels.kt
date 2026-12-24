@@ -10,6 +10,7 @@ internal const val WHITE = 0xFFFFFFFF.toInt()
 /** How a region mask marks the frame, and the calmer middle of boxes that are printed like it. */
 internal const val FRAME = 0xFF00FF00.toInt()
 internal const val CALM_FRAME = 0xFF009966.toInt()
+internal const val PANEL = 0xFF0000FF.toInt()
 
 internal fun red(p: Int) = (p shr 16 and 0xFF) / 255f
 internal fun green(p: Int) = (p shr 8 and 0xFF) / 255f
