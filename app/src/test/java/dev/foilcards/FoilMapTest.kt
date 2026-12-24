@@ -179,10 +179,10 @@ class FoilMapTest {
 
     @Test fun `the marks of double faced cards cover the panels under them`() {
         val regions = IntArray(672 * 936) { panel }
-        addFaceMarks(regions, 672, 936, FaceMarks.ICON)
+        addFaceMarks(regions, 672, 936, FaceMarks())
         assertEquals(0xFF009966.toInt(), regions[72 * 672 + 51])
         assertEquals(panel, regions[850 * 672 + 100])
-        addFaceMarks(regions, 672, 936, FaceMarks.ICON_AND_STRIP)
+        addFaceMarks(regions, 672, 936, FaceMarks(strip = true))
         assertEquals(0xFF009966.toInt(), regions[850 * 672 + 100])
     }
 

@@ -49,11 +49,12 @@ data class Card(
     val treatments: List<Treatment>,
     val powerBox: PowerBox? = null,
     val stamp: Stamp? = null,
-    val faceMarks: FaceMarks = FaceMarks.NONE,
+    val faceMarks: FaceMarks? = null,
     /** Set when scans show the foil itself, so the picture should come from another printing. */
     val plainTwin: PlainTwin? = null,
-    /** Legendary cards have a crown on top of the frame. */
     val legendary: Boolean = false,
+    /** Legendary cards since 2018 have a crown on top of the frame. */
+    val crown: Boolean = false,
     /** The symbol printed behind the rules text, such as a guild's: a picture in assets/watermarks. */
     val watermark: String? = null,
     /** The varnish, metallic ink or ribs that is only on this card or its set: a picture in assets/patterns. */
@@ -73,14 +74,21 @@ data class Card(
     fun on(mask: String) = copy(
         mask = mask,
         powerBox = if (print.hasPower) powerBox(mask, print.frame) else null,
-        faceMarks = faceMarks(print.layout, print.frame, mask, print.back),
+        faceMarks = faceMarks(mask, print),
         watermark = if (print.watermark.isNotEmpty() && mask in WITH_WATERMARK) "${print.watermark}_${print.frame}" else null,
     )
 
     fun fitted(image: IntArray, width: Int, height: Int): Card = if (mask in FAMILIES) on(fitMask(mask, image, width, height)) else this
 }
 
-data class Print(val layout: String = "", val frame: String = "", val hasPower: Boolean = false, val watermark: String = "", val back: Boolean = false)
+data class Print(
+    val layout: String = "",
+    val frame: String = "",
+    val hasPower: Boolean = false,
+    val watermark: String = "",
+    val back: Boolean = false,
+    val iconOnRight: Boolean = false,
+)
 
 /** What to look for to find the printing with the same art and frame but without the foil pattern. */
 data class PlainTwin(
@@ -185,13 +193,18 @@ fun parseCard(json: Json, frames: SpecialFrames, back: Boolean = false): Card? {
         stamp = stamp(json.text("security_stamp"), frame),
         plainTwin = if (back) null else plainTwin(json, treatments),
         legendary = "Legendary" in textOf(json, face, "type_line"),
+        crown = "legendary" in json.words("frame_effects") && "Legendary" in textOf(json, face, "type_line"),
         // Ribs are traced on fronts only.
         varnish = varnish(json, treatments)?.takeUnless { back && it.startsWith("ribs/") },
         back = if (back || json.children("card_faces").getOrNull(1)?.has("image_uris") != true) null else parseCard(json, frames, back = true),
         darkFoil = released >= "2007-05-04" && released < "2008-07-25",
         plainArt = frame == "1997",
         oracleId = json.text("oracle_id").ifEmpty { face?.text("oracle_id") }?.ifEmpty { null },
-        print = Print(json.text("layout"), frame, hasPower && usualPlace, textOf(json, face, "watermark"), back),
+        print = Print(
+            json.text("layout"), frame, hasPower && usualPlace, textOf(json, face, "watermark"), back,
+            // Backs with a plain triangle have it on the right. Moons, fans and the like, which have an effect of their own, are on the left.
+            iconOnRight = back && json.words("frame_effects").none { it.endsWith("dfc") && it != "convertdfc" },
+        ),
     ).on(mask)
     // The Plains from the MSCHF Secret Lair is a sticker on a Battlefield Forge, which Scryfall lists by itself.
     if (set != "sld" || number != "670") return card

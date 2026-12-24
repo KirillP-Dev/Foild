@@ -9,7 +9,13 @@ const val MANA_PATTERN = "patterns/mana.png"
 const val MANA_SCALE = 12
 const val CARD_WIDTH_MM = 63
 
-fun maskFile(card: Card, foil: Foil): String = if (foil == Foil.GILDED) "masks/art_deco_gilded.png" else "masks/${card.mask}.png"
+private val WITH_CROWN = setOf(Mask.M15, Mask.M15_EXTENDED, "m15_extended_short", Mask.BORDERLESS, "borderless_short")
+
+fun maskFile(card: Card, foil: Foil): String = when {
+    foil == Foil.GILDED -> "masks/art_deco_gilded.png"
+    card.crown && card.mask in WITH_CROWN -> "masks/${card.mask}_legendary.png"
+    else -> "masks/${card.mask}.png"
+}
 
 /** The picture with the pattern, varnish, ink or ribs of a foil. The app shows a card without it when the file doesn't exist. */
 fun patternFile(card: Card, foil: Foil): String? = when (foil) {
@@ -25,6 +31,6 @@ fun regionsOf(card: Card, foil: Foil, mask: IntArray, width: Int, height: Int): 
     if (foil == Foil.GILDED) return gildedRegions(mask, width, height, card)
     card.stamp?.let { addStamp(mask, width, height, it) }
     card.powerBox?.let { addPowerBox(mask, width, height, it) }
-    addFaceMarks(mask, width, height, card.faceMarks)
+    card.faceMarks?.let { addFaceMarks(mask, width, height, it) }
     return mask
 }

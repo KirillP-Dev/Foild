@@ -49,7 +49,67 @@ def halves(frame, rows, title, art, kind, text):
     return shapes
 
 
-M15_PANELS = [TITLE, (PANEL, (45, 528, 628, 582), 14), (PANEL, (52, 590, 620, 862), 0)]
+def mirrored(points):
+    """A shape from its left half, listed from the middle to the middle."""
+    return points + [(W - x, y) for x, y in reversed(points)]
+
+
+# What legendary cards have around the name instead of a plain plate. Its sides are longer where the frame goes on under it.
+CROWN_TOP = [
+    (55, 32), (67, 37), (80, 39), (109, 39), (125, 21), (140, 30), (160, 37), (178, 39), (210, 39), (272, 24), (277, 32),
+    (290, 26), (310, 20), (336, 18)]
+CROWN = mirrored([
+    (336, 106), (200, 107), (150, 108), (105, 113), (95, 116), (46, 116), (42, 104), (34, 95), (20, 90), (20, 60), (27, 43),
+    (40, 24)] + CROWN_TOP)
+LONG_CROWN = mirrored([(336, 106), (40, 106), (30, 108), (24, 95), (19, 78), (26, 72), (20, 57), (27, 40), (39, 25)] + CROWN_TOP)
+
+
+def m15(region, top=27):
+    """The inside of the black border, which gives way to it beside the text."""
+    return [(region, (26, top, 646, 770), 10), (region, mirrored([(26, 740), (26, 785), (28, 797), (33, 810), (42, 825)]), 0)]
+
+
+BORDERLESS = [
+    (ART, (0, 0, W, 723), 0), (ART, mirrored([(0, 722), (5, 750), (10, 768), (18, 788), (28, 805), (41, 823)]), 0)]
+
+
+def boxes(top, text=True, crown=None):
+    """The plates of the name and the type, and the rules text, each with its rim. The plate of the type starts at top."""
+    shapes = [(FRAME, crown, 0) if crown else (FRAME, (33, 38, 639, 103), 24), (PANEL, (40, 46, 632, 99), 18),
+              (FRAME, (33, top, 639, top + 64), 24), (PANEL, (40, top + 8, 632, top + 61), 18)]
+    if text:
+        shapes.insert(2, (FRAME, (42, top + 40, 628, 869), 0))
+        shapes.append((PANEL, (50, top + 67, 619, 861), 0))
+    return shapes
+
+
+def planeswalker(top, bordered=False):
+    """Planeswalkers have a wide left side and a shield with the loyalty, which is solid black."""
+    if bordered:
+        middle = (92 + top) / 2
+        ground = m15(FRAME) + [(ART, mirrored([
+            (72, 92), (65, 97), (60, 115), (54, 150), (48, middle), (52, top - 58), (61, top - 14), (66, top - 6), (74, top - 3)]), 0)]
+    else:
+        ground = [(ART, WHOLE, 0)]
+    return ground + [
+        (FRAME, (35, 29, 637, 91), 20), (PANEL, (40, 34, 632, 86), 16),
+        (FRAME, (36, top, 636, top + 61), 20), (FRAME, (41, top + 40, 630, 840), 0),
+        (FRAME, [(41, 830), (47, 845), (62, 856), (90, 863), (175, 871), (188, 864), (483, 864), (495, 871), (560, 868), (630, 840)], 0),
+        (PANEL, (40, top + 5, 632, top + 56), 16), (PANEL, (81, top + 66, 622, 840), 8),
+        (PANEL, [(81, 830), (81, 838), (90, 845), (110, 852), (140, 857), (622, 857), (622, 830)], 0)] + SHIELD
+
+
+SHIELD = [
+    (FRAME, [(539, 836), (575, 823), (583, 833), (593, 838), (603, 833), (610, 823), (641, 836), (632, 872), (590, 886), (547, 872)], 0),
+    (BORDER, [(547, 841), (573, 831), (580, 838), (593, 843), (605, 838), (612, 831), (633, 841), (627, 868), (590, 880), (553, 868)], 0)]
+
+M15_PICTURE = [(ART, (52, 106, 620, 520), 0)]
+
+
+def extended_short(top, *name):
+    return m15(FRAME, top) + [(FRAME, (42, 700, 628, 869), 0), (ART, (0, 100, W, 568), 0), *name,
+                         (PANEL, (45, 569, 628, 620), 0), (PANEL, (50, 626, 622, 862), 0)]
+
 
 MASKS = {
     "classic_1993": [
@@ -61,21 +121,16 @@ MASKS = {
     "modern_2003": [
         (FRAME, (30, 30, 643, 905), 0), (PANEL, (45, 48, 626, 96), 14), (ART, (56, 106, 616, 515), 0),
         (PANEL, (45, 526, 626, 577), 14), (PANEL, (54, 588, 618, 845), 0)],
-    "m15": M15_FRAME + [(ART, (52, 106, 620, 520), 0)] + M15_PANELS,
-    "m15_extended": M15_FRAME + [(ART, (0, 100, 672, 584), 0)] + M15_PANELS,
-    "borderless": [
-        (ART, (0, 0, 672, 936), 0), (FRAME, (42, 580, 628, 867), 0)] + M15_PANELS[:2] + [
-        (PANEL, (50, 588, 619, 859), 0)],
-    "planeswalker_borderless": [
-        (ART, (0, 0, 672, 936), 0), (PANEL, (40, 38, 632, 90), 14), (PANEL, (40, 530, 632, 581), 14),
-        (PANEL, (45, 588, 628, 866), 0)],
+    "m15": m15(FRAME) + M15_PICTURE + boxes(519),
+    "m15_legendary": m15(FRAME, 100) + M15_PICTURE + boxes(519, crown=LONG_CROWN),
+    "m15_extended": m15(FRAME) + [(ART, (0, 100, W, 584), 0)] + boxes(519),
+    "m15_extended_legendary": m15(FRAME, 100) + [(ART, (0, 100, W, 584), 0)] + boxes(519, crown=CROWN),
+    "borderless": BORDERLESS + boxes(519),
+    "borderless_legendary": BORDERLESS + boxes(519, crown=CROWN),
+    "planeswalker_borderless": planeswalker(522),
     # With more abilities the text box is taller.
-    "planeswalker_borderless_tall": [
-        (ART, (0, 0, 672, 936), 0), (PANEL, (40, 38, 632, 90), 14), (PANEL, (40, 462, 632, 512), 14),
-        (PANEL, (45, 518, 628, 866), 0)],
-    "planeswalker": M15_FRAME + [
-        (PANEL, (40, 38, 632, 88), 14), (ART, (47, 92, 626, 529), 0),
-        (PANEL, (40, 530, 632, 581), 14), (PANEL, (80, 590, 622, 860), 10)],
+    "planeswalker_borderless_tall": planeswalker(458),
+    "planeswalker": planeswalker(522, bordered=True),
     "saga": M15_FRAME + [
         (PANEL, (45, 47, 628, 97), 14), (PANEL, (52, 107, 337, 782), 0),
         (ART, (337, 107, 620, 782), 0), (PANEL, (45, 789, 628, 841), 14)],
@@ -87,12 +142,12 @@ MASKS = {
     "full_bleed": [(ART, (0, 0, 672, 936), 0)],
 
     # Tokens and full-art cards, by how much rules text they have.
-    "token_tall": M15_ART + [TITLE] + type_bar(527),
-    "token_short": M15_ART + [TITLE] + type_bar(631),
-    "token_textless": M15_ART + [TITLE] + type_bar(763, False),
-    "token_tall_borderless": [(ART, WHOLE, 0), TITLE] + type_bar(527),
-    "token_short_borderless": [(ART, WHOLE, 0), TITLE] + type_bar(631),
-    "token_textless_borderless": [(ART, WHOLE, 0), TITLE] + type_bar(763, False),
+    "token_tall": m15(ART) + boxes(519),
+    "token_short": m15(ART) + boxes(623),
+    "token_textless": m15(ART) + boxes(755, text=False),
+    "token_tall_borderless": BORDERLESS + boxes(519),
+    "token_short_borderless": BORDERLESS + boxes(623),
+    "token_textless_borderless": BORDERLESS + boxes(755, text=False),
     "token_tall_arched": arched(527),
     "token_short_arched": arched(631),
     "token_textless_arched": arched(763, False),
@@ -103,13 +158,15 @@ MASKS = {
         (PANEL, (40, 467, 424, 741), 0), (PANEL, (32, 745, 640, 803), 14), (PANEL, (32, 809, 640, 866), 14)],
 
     # The type line of most extended cards is lower and black.
-    "m15_extended_short": M15_FRAME + [(ART, (0, 100, W, 568), 0), TITLE, (PANEL, (45, 569, 628, 620), 0), (PANEL, (50, 626, 622, 862), 0)],
+    "m15_extended_short": extended_short(27, TITLE),
+    "m15_extended_short_legendary": extended_short(100, (FRAME, CROWN, 0), TITLE),
     # Expeditions have the type line under the rules text.
     "expedition": M15_FRAME + [(ART, (50, 104, 622, 536), 0), TITLE, (PANEL, (50, 550, 622, 760), 0), (PANEL, (45, 764, 628, 818), 14)],
     # Lands on the backs of the cards of Ixalan.
     "map": M15_FRAME + [(ART, (26, 112, 646, 520), 0), (PANEL, (115, 526, 560, 576), 0), (PANEL, (60, 590, 612, 860), 0)],
     "wanted": [(PANEL, WHOLE, 0), (ART, (72, 215, 600, 570), 0)],
-    "borderless_short": [(ART, WHOLE, 0), TITLE] + type_bar(654),
+    "borderless_short": BORDERLESS + boxes(646),
+    "borderless_short_legendary": BORDERLESS + boxes(646, crown=CROWN),
     "land_center": M15_FRAME + [(ART, (47, 101, 626, 766), 0)] + LAND_CENTER,
     "land_center_borderless": [(ART, WHOLE, 0)] + LAND_CENTER,
     "land_left": M15_ART + LAND_LEFT,
@@ -141,20 +198,18 @@ MASKS = {
         (ART, (57, 292, 616, 616), 0), (PANEL, (45, 622, 626, 676), 14), (PANEL, (59, 687, 614, 793), 0),
         (PANEL, (45, 799, 626, 855), 14)],
     # With more abilities the text box is taller.
-    "planeswalker_tall": M15_FRAME + [
-        (PANEL, (40, 34, 632, 88), 14), (ART, (47, 92, 626, 458), 0), (PANEL, (40, 463, 632, 517), 14),
-        (PANEL, (80, 524, 620, 857), 10)],
+    "planeswalker_tall": planeswalker(458, bordered=True),
     "planeswalker_2003": [
-        (FRAME, (30, 30, 643, 860), 20), (PANEL, (45, 38, 626, 86), 14), (ART, (48, 90, 624, 536), 0),
-        (PANEL, (45, 541, 626, 589), 14), (PANEL, (78, 597, 618, 848), 10)],
-    "saga_borderless": [
-        (ART, WHOLE, 0), TITLE, (PANEL, (45, 106, 335, 782), 0), (PANEL, (45, 789, 628, 841), 14)],
+        (FRAME, (32, 30, 641, 780), 16),
+        (FRAME, mirrored([(32, 760), (36, 785), (47, 805), (47, 835), (50, 850), (60, 862), (110, 873), (125, 866), (150, 861)]), 0),
+        (PANEL, (45, 38, 626, 86), 14),
+        (ART, mirrored([(76, 91), (68, 96), (62, 130), (52, 314), (55, 480), (61, 525), (74, 537)]), 0),
+        (PANEL, (45, 541, 626, 589), 14), (PANEL, (88, 597, 618, 848), 10)] + SHIELD,
+    "saga_borderless": BORDERLESS + [(FRAME, (42, 90, 336, 800), 0), (PANEL, (50, 107, 331, 776), 0)] + boxes(781, text=False),
     # Sagas that are creatures too have a text box at the bottom.
-    "saga_creature": M15_FRAME + [
-        TITLE, (PANEL, (52, 107, 337, 703), 0), (ART, (337, 107, 620, 703), 0), (PANEL, (45, 714, 628, 768), 14),
-        (PANEL, (52, 776, 620, 862), 0)],
-    "saga_creature_borderless": [
-        (ART, WHOLE, 0), TITLE, (PANEL, (45, 106, 335, 703), 0), (PANEL, (45, 714, 628, 768), 14), (PANEL, (52, 776, 620, 862), 0)],
+    "saga_creature": m15(FRAME) + [
+        (PANEL, (52, 107, 620, 189), 0), (PANEL, (52, 107, 335, 703), 0), (ART, (338, 193, 620, 703), 0)] + boxes(706),
+    "saga_creature_borderless": BORDERLESS + [(FRAME, (42, 90, 336, 720), 0), (PANEL, (50, 107, 331, 700), 0)] + boxes(706),
 
     # Star Trek: computer screens, film posters and Klingon.
     "starship": [
