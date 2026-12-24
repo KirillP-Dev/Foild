@@ -1,9 +1,9 @@
 package dev.foilcards
 
 
-private val BUSY = setOf(Foil.SURGE, Foil.CONFETTI, Foil.RIPPLE, Foil.FRACTURE)
-/** These have beams bright enough to cross the frame and the text box. */
-private val BEAMS = setOf(Foil.DRAGONSCALE, Foil.MANA)
+private val BUSY = setOf(Foil.SURGE, Foil.CONFETTI, Foil.FRACTURE)
+/** These have beams or rings bright enough to cross the frame and the text box. */
+private val BEAMS = setOf(Foil.DRAGONSCALE, Foil.MANA, Foil.RIPPLE)
 
 /**
  * Works out where the foil shows through, for one card and one treatment.
