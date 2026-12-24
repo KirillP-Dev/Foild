@@ -22,6 +22,7 @@ private val BY_MASK = mapOf(
     "hedron" to PowerBox(516, 826, 644, 890),
     "ninja" to PowerBox(520, 828, 644, 888),
     "scroll" to PowerBox(522, 826, 636, 886, radius = 4),
+    "stained_glass" to PowerBox(526, 832, 640, 890, radius = 10),
     "pip_boy" to PowerBox(530, 830, 626, 882, radius = 6),
 )
 

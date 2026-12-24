@@ -37,7 +37,7 @@
     <string name="tune_line_width">Line width</string>
     <string name="tune_line_spacing">Line spacing</string>
     <string name="tune_band_width">Band width</string>
-    <string name="tune_groove_spacing">Groove spacing</string>
+    <string name="tune_rib_spacing">Rib spacing</string>
     <string name="tune_streak_size">Streak size</string>
     <string name="tune_star_size">Star size</string>
     <string name="tune_grain_size">Grain size</string>

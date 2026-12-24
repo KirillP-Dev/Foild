@@ -11,11 +11,11 @@ const val CARD_WIDTH_MM = 63
 
 fun maskFile(card: Card, foil: Foil): String = if (foil == Foil.GILDED) "masks/art_deco_gilded.png" else "masks/${card.mask}.png"
 
-/** The picture with the pattern, varnish or ink of a foil. The app shows a card without it when the file doesn't exist. */
+/** The picture with the pattern, varnish, ink or ribs of a foil. The app shows a card without it when the file doesn't exist. */
 fun patternFile(card: Card, foil: Foil): String? = when (foil) {
     Foil.DRAGONSCALE -> "patterns/dragonscale.png"
     Foil.MANA -> MANA_PATTERN
-    Foil.EMBOSSED, Foil.INVISIBLE_INK, Foil.FACET, Foil.GOLD, Foil.METALLIC_INK, Foil.METALLIC_LINES ->
+    Foil.EMBOSSED, Foil.INVISIBLE_INK, Foil.FACET, Foil.GOLD, Foil.METALLIC_INK, Foil.METALLIC_LINES, Foil.TEXTURED ->
         card.varnish?.let { "patterns/$it.png" }
     else -> null
 }

@@ -5,6 +5,7 @@ Red = artwork, green = card frame, blue = text panels (name, type, rules), black
 Boxes are left, top, right, bottom in pixels of Scryfall's 672 x 936 "large" image, measured on card scans.
 trace_masks.py draws the ones with uneven outlines.
 """
+from math import cos, pi, sin
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -63,7 +64,8 @@ MASKS = {
     "m15": M15_FRAME + [(ART, (52, 106, 620, 520), 0)] + M15_PANELS,
     "m15_extended": M15_FRAME + [(ART, (0, 100, 672, 584), 0)] + M15_PANELS,
     "borderless": [
-        (ART, (0, 0, 672, 936), 0), (FRAME, (40, 580, 632, 872), 0)] + M15_PANELS,
+        (ART, (0, 0, 672, 936), 0), (FRAME, (42, 580, 628, 867), 0)] + M15_PANELS[:2] + [
+        (PANEL, (50, 588, 619, 859), 0)],
     "planeswalker_borderless": [
         (ART, (0, 0, 672, 936), 0), (PANEL, (40, 38, 632, 90), 14), (PANEL, (40, 530, 632, 581), 14),
         (PANEL, (45, 588, 628, 866), 0)],
@@ -183,6 +185,14 @@ MASKS = {
         (PANEL, (45, 45, 628, 99), 14), (PANEL, (45, 524, 628, 580), 14), (PANEL, (50, 586, 624, 864), 0)],
     "comic": [
         (ART, WHOLE, 0), (PANEL, (22, 32, 650, 100), 0), (PANEL, (22, 505, 650, 573), 0), (PANEL, (31, 580, 634, 864), 0)],
+    # Art between two slanted corners of the frame, under a low arch.
+    "stained_glass": [
+        (FRAME, (26, 26, 646, 160), 12),
+        (FRAME, [(335 + 172 * cos(a * pi / 40), 38 - 20 * sin(a * pi / 40)) for a in range(41)], 0),
+        (ART, [(28, 168), (37, 146), (49, 126), (60, 113), (72, 103), (600, 103), (612, 113), (623, 126), (635, 146),
+               (644, 168), (644, 521), (28, 521)], 0),
+        (FRAME, (22, 522, 650, 586), 12), (FRAME, (26, 560, 646, 855), 0), (FRAME, (24, 855, 648, 868), 0),
+        (PANEL, (41, 48, 631, 93), 8), (PANEL, (39, 532, 633, 578), 8), (PANEL, (38, 588, 634, 861), 0)],
     # Edge of Eternities lands: a window above, and the text on plain black.
     "window": [(ART, (0, 0, W, 585), 60), (PANEL, (45, 605, 628, 850), 0)],
 }
