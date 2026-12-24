@@ -2,14 +2,18 @@
 
 Shows Magic: The Gathering cards in their foil printing, with a shine that moves as you tilt them. It comes as an Android app and as a Chrome extension for [Scryfall](https://scryfall.com).
 
+## Download
+
+- **[Android app](https://github.com/KirillP-Dev/Foild/releases/latest)**: the `.apk` file, for Android 8.0 or later
+- **[Chrome extension](https://github.com/KirillP-Dev/Foild/releases/latest)**: the `.zip` file, and [how to install it](extension/README.md#install)
+
+## Build
+
 - `app`: the Android app
 - `extension`: the Chrome extension
 - `shared`: the foils, masks and rules that both use
 
-## Build
-
-- **App:** open the folder in Android Studio and press Run, or run `./gradlew assembleDebug`. It needs Android 8.0 or later.
-- **Extension:** run `extension/build.sh`. [Its README](extension/README.md) says how to install it.
+For the app, open the folder in Android Studio and press Run, or run `./gradlew assembleDebug`. For the extension, run `extension/build.sh`.
 
 The logos on embossed Jurassic World and Dungeons & Dragons cards aren't included, so those cards are shown without them.
 
