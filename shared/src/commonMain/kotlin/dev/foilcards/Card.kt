@@ -96,6 +96,7 @@ data class PlainTwin(
     val look: Look,
     /** Fracture and halo foil can have a silver border where the other printing has a black one. */
     val silverBorder: Boolean = false,
+    val back: Boolean = false,
 )
 
 data class Look(val art: String, val border: String, val frame: String, val effects: Set<String>) {
@@ -108,18 +109,18 @@ data class Look(val art: String, val border: String, val frame: String, val effe
 }
 
 fun look(json: Json): Look? {
-    val art = json.text("illustration_id").ifEmpty { return null }
+    val art = textOf(json, json.children("card_faces").firstOrNull(), "illustration_id").ifEmpty { return null }
     return Look(art, json.text("border_color"), json.text("frame"), json.words("frame_effects").toSet())
 }
 
-private fun plainTwin(json: Json, treatments: List<Treatment>): PlainTwin? {
+private fun plainTwin(json: Json, treatments: List<Treatment>, back: Boolean): PlainTwin? {
     // A printing that also comes without foil has a clean scan.
     if (treatments.none { it.foil in SHOWS_IN_SCANS } || treatments.any { it.foil == Foil.NONE }) return null
     val look = look(json) ?: return null
     val silver = look.border == "white" && look.frame == "2015"
     // The embossed store promos of Adventures in the Forgotten Realms are the cards of the set itself.
     val set = json.text("set").let { if (it == "pafr") "afr" else it }
-    return PlainTwin(set, if (silver) look.copy(border = "black") else look, silver)
+    return PlainTwin(set, if (silver) look.copy(border = "black") else look, silver, back)
 }
 
 /** Scans of these foils have their pattern and some of the rainbow in them, or gold that looks black. */
@@ -190,8 +191,8 @@ fun parseCard(json: Json, frames: SpecialFrames, back: Boolean = false): Card? {
         mask = mask,
         oldFoil = released < "2003-07-28" && (frame == "1993" || frame == "1997"),
         treatments = treatments,
-        stamp = stamp(json.text("security_stamp"), frame),
-        plainTwin = if (back) null else plainTwin(json, treatments),
+        stamp = if (back) null else stamp(json.text("security_stamp"), frame),
+        plainTwin = plainTwin(json, treatments, back),
         legendary = "Legendary" in textOf(json, face, "type_line"),
         crown = "legendary" in json.words("frame_effects") && "Legendary" in textOf(json, face, "type_line"),
         // Ribs are traced on fronts only.
@@ -274,7 +275,8 @@ fun plainPicture(found: List<Json>, twin: PlainTwin): String? =
     found.filter { look(it)?.matches(twin.look) == true && !hasPattern(it) }
         // Nonfoil cards scan best.
         .maxByOrNull { (if (look(it)?.effects == twin.look.effects) 2 else 0) + if ("nonfoil" in it.words("finishes")) 1 else 0 }
-        ?.child("image_uris")?.text("large")?.ifEmpty { null }
+        ?.let { it.child("image_uris") ?: it.children("card_faces").getOrNull(if (twin.back) 1 else 0)?.child("image_uris") }
+        ?.text("large")?.ifEmpty { null }
 
 fun hasPattern(json: Json): Boolean = json.words("promo_types").any { it in FOIL_PATTERNS }
 

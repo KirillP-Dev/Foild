@@ -139,6 +139,17 @@ class CardTest {
         assertTrue(!look("inverted").matches(look()) && !look("extendedart").matches(look()))
     }
 
+    @Test fun `both sides of a textured card use the pictures of the normal printing`() {
+        fun printing(id: String, promo: String, finish: String) = JSONObject("""{"id":"$id","name":"T","set_name":"S","set":"s","collector_number":"1",
+            "security_stamp":"oval","border_color":"borderless","frame":"2015","finishes":["$finish"],"promo_types":["$promo"],"card_faces":[
+            {"illustration_id":"a","image_uris":{"large":"$id-front"}},{"illustration_id":"b","image_uris":{"large":"$id-back"}}]}""")
+        val textured = printing("textured", "textured", "foil")
+        val front = parseCard(textured, noFrames)!!
+        val found = listOf(textured, printing("plain", "", "nonfoil")).map(::AndroidJson)
+        assertEquals("plain-front" to "plain-back", plainPicture(found, front.plainTwin!!) to plainPicture(found, front.back!!.plainTwin!!))
+        assertEquals(Stamp.OVAL to null, front.stamp to front.back!!.stamp)
+    }
+
     @Test fun `symbols behind the text are known on ordinary frames only`() {
         fun symbol(frame: String, extra: String) = parseCard(JSONObject("""{"name":"T","set_name":"S","set":"s","collector_number":"1",
             "layout":"normal","type_line":"Instant","watermark":"boros","border_color":"black","frame":"$frame","image_uris":{"large":"x"}$extra}"""), noFrames)!!.watermark

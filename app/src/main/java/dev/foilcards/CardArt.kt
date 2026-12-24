@@ -37,21 +37,16 @@ class CardArtist(
     /** Takes a while, so call it from a background thread. */
     fun make(card: Card, treatment: Treatment): CardArt {
         ready(card, treatment)?.let { return it }
-        val lookup = attempt("No clean picture") { saved.plainPicture(card) }
-        val clean = lookup.getOrNull()
-        val address = clean ?: card.imageUrl
-        val picture = saved.picture(address).let { if (clean != null && card.plainTwin?.silverBorder == true) withSilverBorder(it) else it }
-        fun layer(other: Card): Layer {
-            val image = saved.picture(other.imageUrl)
-            return Layer(image, foilMap(other, other.imageUrl, image, treatment), treatment.foil)
+        var complete = true
+        fun layer(side: Card): Layer {
+            val clean = attempt("No clean picture") { saved.plainPicture(side) }.onFailure { complete = false }.getOrNull()
+            val address = clean ?: side.imageUrl
+            val picture = saved.picture(address).let { if (clean != null && side.plainTwin?.silverBorder == true) withSilverBorder(it) else it }
+            // Step-and-compleat foil gets its marks drawn only over a picture that has none.
+            return Layer(picture, foilMap(side, address, picture, treatment), treatment.foil, marks = clean != null)
         }
-        // Step-and-compleat foil gets its marks drawn only over a picture that has none.
-        val art = CardArt(
-            Layer(picture, foilMap(card, address, picture, treatment), treatment.foil, marks = clean != null),
-            card.under?.let(::layer),
-            if (treatment.scanned) null else card.back?.let(::layer),
-        )
-        if (!treatment.scanned && lookup.isSuccess) recent.put(key(card, treatment), art)
+        val art = CardArt(layer(card), card.under?.let(::layer), if (treatment.scanned) null else card.back?.let(::layer))
+        if (!treatment.scanned && complete) recent.put(key(card, treatment), art)
         return art
     }
 
