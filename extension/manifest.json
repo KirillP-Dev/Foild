@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Foild for Scryfall",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Makes foil Magic cards shine on Scryfall. Tilt them with your mouse and watch the light move.",
   "minimum_chrome_version": "111",
   "icons": { "16": "assets/icon16.png", "32": "assets/icon32.png", "48": "assets/icon48.png", "128": "assets/icon128.png" },
