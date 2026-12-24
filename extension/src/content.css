@@ -1,0 +1,18 @@
+.card-image .foild-canvas {
+  position: absolute;
+  pointer-events: none;
+  filter: drop-shadow(1px 1px 4px rgba(0, 0, 0, 0.5));
+  transition: transform 350ms;
+}
+
+/* The picture stays in place under the canvas, so the mouse, the context menu and screen readers still find it. */
+.card-image .foild-hidden { opacity: 0; }
+
+/* Scryfall turns the pictures of sideways and upside-down cards. The canvas has to turn along. */
+.card-image:is(.rotate-90cw, .rotate-90cw-first) .foild-canvas { transform: rotate(90deg) scale(0.75); }
+.card-image.rotate-90ccw .foild-canvas { transform: rotate(-90deg) scale(0.75); }
+.card-image:is(.rotate-180, .flip-backside-rotate-180) .foild-canvas { transform: rotate(180deg); }
+@media screen and (min-width: 980px) {
+  .card-image.rotate-90cw .card:hover + .foild-canvas { transform: rotate(90deg) translateY(-50px); }
+  .card-image.rotate-90ccw .card:hover + .foild-canvas { transform: rotate(-90deg) translateY(50px); }
+}

@@ -1,0 +1,8 @@
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="?attr/colorControlHighlight">
+    <item>
+        <shape>
+            <solid android:color="#99141218" />
+            <corners android:radius="16dp" />
+        </shape>
+    </item>
+</ripple>

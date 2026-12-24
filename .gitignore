@@ -1,0 +1,16 @@
+.gradle/
+build/
+local.properties
+.idea/
+.kotlin/
+*.iml
+__pycache__/
+
+# Pictures that may not be published. The app and the extension build without them.
+shared/assets-personal/
+# Signing keys and built apps
+*.keystore
+*.jks
+*.apk
+*.aab
+*.zip

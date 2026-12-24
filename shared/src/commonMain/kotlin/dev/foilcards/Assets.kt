@@ -1,0 +1,30 @@
+package dev.foilcards
+
+/** Where the pictures in assets/watermarks lie on a card. */
+const val WATERMARK_LEFT = 50
+const val WATERMARK_TOP = 585
+
+/** The symbols of mana foil. They repeat, at [MANA_SCALE] pixels per mm, and start from a random place. */
+const val MANA_PATTERN = "patterns/mana.png"
+const val MANA_SCALE = 12
+const val CARD_WIDTH_MM = 63
+
+fun maskFile(card: Card, foil: Foil): String = if (foil == Foil.GILDED) "masks/art_deco_gilded.png" else "masks/${card.mask}.png"
+
+/** The picture with the pattern, varnish or ink of a foil. The app shows a card without it when the file doesn't exist. */
+fun patternFile(card: Card, foil: Foil): String? = when (foil) {
+    Foil.DRAGONSCALE -> "patterns/dragonscale.png"
+    Foil.MANA -> MANA_PATTERN
+    Foil.EMBOSSED, Foil.INVISIBLE_INK, Foil.FACET, Foil.GOLD, Foil.METALLIC_INK, Foil.METALLIC_LINES ->
+        card.varnish?.let { "patterns/$it.png" }
+    else -> null
+}
+
+/** Where the artwork, frame, boxes and stamp of this very card are. Changes [mask], the picture from [maskFile]. */
+fun regionsOf(card: Card, foil: Foil, mask: IntArray, width: Int, height: Int): IntArray {
+    if (foil == Foil.GILDED) return gildedRegions(mask, width, height, card)
+    card.stamp?.let { addStamp(mask, width, height, it) }
+    card.powerBox?.let { addPowerBox(mask, width, height, it) }
+    addFaceMarks(mask, width, height, card.faceMarks)
+    return mask
+}
