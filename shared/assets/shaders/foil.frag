@@ -363,14 +363,51 @@ vec3 confetti(vec2 mm, vec2 slope) {
     return sum * (0.8 + 0.45 * lamp(mm, slope, 0.6));
 }
 
-// Rings spreading from a few points, like disturbed water.
-vec3 ripple(vec2 mm, vec2 slope) {
-    vec2 at = mm + 2.5 * vec2(noise(mm * 0.10), noise(mm * 0.10 + 7.0));
-    float away = min(length(at - vec2(14.0, 20.0)), min(length(at - vec2(52.0, 38.0)), length(at - vec2(24.0, 74.0))));
-    float wave = sin(away * 2.1 / (1.0 + uSize));
-    float turn = wave * 0.24 + dot(tilt, vec2(0.8, -0.75)) + mm.y * 0.006;
-    vec3 tint = mix(vec3(1.0), 0.35 + 1.2 * rainbow(turn + mm.x * 0.008), 0.65);
-    return tint * (0.58 + 1.35 * glint(turn, 2.5)) * (0.75 + 0.6 * lamp(mm, slope, 0.5));
+// Circles that spread from the points of a square grid, one around each. Where neighbours meet they join, and what is left
+// between them closes to a small diamond. grown is how far they are, from 0 to 1 and over again. Returns how many mm away
+// the closest one is.
+float spreading(vec2 mm, float grown) {
+    // The size of the squares, and how far their middle is from the corners.
+    const float CELL = 52.0, FARTHEST = 36.8, ROUNDING = 1.2;
+    vec2 at = mod(mm, CELL), lean = vec2(0.0);
+    float sum = 0.0;
+    for (int i = 0; i < 4; i++) {
+        vec2 to = at - CELL * vec2(i & 1, i >> 1);
+        float far = length(to), near = exp(-far / ROUNDING);
+        sum += near;
+        lean += near * to / max(far, 0.01);
+    }
+    // How far the nearest point is, without a crease halfway between two.
+    float far = -ROUNDING * log(sum);
+    return abs(centred(far - FARTHEST * grown, FARTHEST)) / max(length(lean) / sum, 0.45);
+}
+
+// Round specks of glitter, each with its own size, that come and go as the card tilts. The fuller, the more of them there
+// are. The second value is a random number for the speck.
+vec2 dust(vec2 mm, float cell, float full, float travel) {
+    vec2 g = mm / cell, id = floor(g);
+    float r1 = hash(id), r2 = hash(id + 31.3), r3 = hash(id + 77.9);
+    float speck = 1.0 - smoothstep(0.25, 0.55, length(g - id - 0.35 - 0.3 * vec2(r1, r2)) + 0.15 * r2);
+    return vec2(speck * step(r3, full) * (0.35 + 0.65 * glint(r1 + 3.0 * travel, 1.5)), r2);
+}
+
+// Two layers of spreading circles, one half a square away from the other. Each part of the card runs through the rainbow
+// as it tilts and then goes dark. The last value is how much of the light is a circle.
+vec4 ripple(vec2 mm) {
+    vec2 q = onPattern(mm) + uOffset;
+    float travel = dot(tilt, vec2(0.8, -0.75));
+    float away = min(spreading(q, 1.2 * travel), spreading(q + vec2(0.0, 26.0), 1.2 * travel + 0.58)) / (1.0 + uWidth);
+    // All glitter: dense in the middle, and towards the edges it falls apart into specks, fewer and fewer of them.
+    float core = exp(-away * away / 2.6), around = exp(-pow(away / 2.9, 1.5));
+    vec2 coarse = dust(rotated(mm, vec2(0.80, 0.60)), 0.40, 0.75 * around, travel);
+    vec2 fine = dust(rotated(mm, vec2(0.92, -0.39)), 0.26, around, travel);
+    float line = 0.32 * core * (0.6 + 0.8 * noise(mm * 6.5)) + max(coarse.x, fine.x) + 0.07 * around;
+    float turn = centred(dot(fromMiddle(mm), vec2(0.85, 0.60)) + 0.45 * noise(q * 0.05) + 1.6 * travel, 1.5) / 1.1 + 0.5;
+    // The specks are a little off in colour.
+    turn += 0.30 * (fine.y - 0.5) * (1.0 - core);
+    line *= 0.08 + 0.92 * smoothstep(-0.15, 0.10, turn) * (1.0 - smoothstep(0.90, 1.15, turn));
+    vec3 color = 0.04 + 1.25 * pow(rainbow(mix(1.05, 0.28, clamp(turn, 0.0, 1.0))), vec3(1.15));
+    return vec4(tinted(color), clamp(line * (1.0 + uStrength), 0.0, 1.0));
 }
 
 // Broken glass: every shard is flat and faces its own way.
@@ -607,7 +644,8 @@ void main() {
         vec3 under = vec3(0.0);
         switch (uFoil) {
             case SURGE:
-                streaks = surge(mm);
+            case RIPPLE:
+                streaks = uFoil == SURGE ? surge(mm) : ripple(mm);
                 light = mix(vec3(0.74), 1.45 * streaks.rgb, 0.85 * streaks.a);
                 break;
             case GALAXY: light = galaxy(mm, slope); break;
@@ -617,7 +655,6 @@ void main() {
             case STEP_AND_COMPLEAT: light = stepAndCompleat(mm, slope); break;
             case HALO: light = calm(halo(mm, slope), 0.60, mm); break;
             case CONFETTI: light = calm(confetti(mm, slope), 0.36, mm); break;
-            case RIPPLE: light = calm(ripple(mm, slope), 0.60, mm); break;
             case FRACTURE: light = calm(fracture(mm, slope), 0.45, mm); break;
             case DOUBLE_RAINBOW: light = calm(doubleRainbow(mm, slope), 0.55, mm); break;
             case RAINBOW: light = calm(vivid(mm, slope), 0.50, mm); break;
@@ -635,8 +672,8 @@ void main() {
             case VAULT: light = vault(mm, slope); break;
             default: light = traditional(mm, slope);
         }
-        // Surge has done this to its streaks already. The light of oil slick is added to the card, so there 0 is none.
-        if (uFoil != SURGE) {
+        // Surge and ripple have done this to their streaks already. The light of oil slick is added to the card, so there 0 is none.
+        if (uFoil != SURGE && uFoil != RIPPLE) {
             float none = uFoil == OIL_SLICK ? 0.0 : QUIET;
             light = max(none + (1.0 + uStrength) * (tinted(light) - none), 0.0);
         }
@@ -660,8 +697,8 @@ void main() {
             if (uFoil == MANA) under = 1.5 * beams(mm, 2.2 * varnishLean());
             lit = lit * (1.0 + 0.9 * beam) + 0.85 * beam;
         }
-        // The streaks of surge foil are bright enough to show over dark ink.
-        if (uFoil == SURGE) lit += 0.42 * streaks.a * streaks.rgb;
+        // Streaks and rings are bright enough to show over dark ink.
+        if (uFoil == SURGE || uFoil == RIPPLE) lit += (uFoil == SURGE ? 0.42 : mix(1.20, 0.45, grey)) * streaks.a * streaks.rgb;
         if (uFoil == EMBOSSED) under = 0.35 * max(light - QUIET, 0.0);
         // The large logo on embossed cards reflects by itself, also where the print under it is dark.
         if (uFoil == EMBOSSED) lit = mix(lit, 0.62 * lit + 0.42 * light * light, map.g * (1.0 - 0.55 * smoothstep(0.55, 0.85, grey)));
