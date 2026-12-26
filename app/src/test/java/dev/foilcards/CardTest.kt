@@ -154,6 +154,7 @@ class CardTest {
         assertEquals("ink/mkm_378", parsed("mkm", "378", "invisibleink").varnish)
         val promo = parsed("pafr", "197a", "embossed")
         assertEquals("embossed_pafr" to "afr", promo.varnish to promo.plainTwin!!.set)
+        assertEquals(listOf(Foil.AMPERSAND, Foil.EMBOSSED), listOf(promo, parsed("rex", "43", "embossed")).map { it.treatments.single().foil })
         assertNull(parsed("spg", "102", "firstplacefoil").plainTwin)
     }
 

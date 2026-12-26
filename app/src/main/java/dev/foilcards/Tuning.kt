@@ -37,7 +37,7 @@ fun tuningsOf(foil: Foil): List<Pair<Tuning, Int>> {
     fun size(name: Int) = Tuning.SIZE to name
     return when (foil) {
         Foil.NONE -> emptyList()
-        Foil.TRADITIONAL, Foil.NEON_INK, Foil.EMBOSSED, Foil.INVISIBLE_INK, Foil.FACET ->
+        Foil.TRADITIONAL, Foil.NEON_INK, Foil.EMBOSSED, Foil.AMPERSAND, Foil.INVISIBLE_INK, Foil.FACET ->
             listOf(strength, color, rainbow, speed, angle)
         Foil.SURGE -> listOf(strength, color, size(R.string.tune_streak_size), rainbow, speed, angle)
         Foil.GALAXY, Foil.COSMIC -> listOf(strength, color, size(R.string.tune_star_size), light, speed, angle)
