@@ -29,6 +29,7 @@ class CardTest {
         assertEquals(Mask.CLASSIC_1997, mask(""""frame":"1997",$rest"""))
         assertEquals(Mask.MODERN_2003, mask(""""frame":"2003",$rest"""))
         assertEquals(Mask.FUTURE, mask(""""frame":"future",$rest"""))
+        assertEquals(Mask.FUTURE_TEXTLESS, mask(""""frame":"future","full_art":true,"textless":true,$rest"""))
         assertEquals(Mask.M15, mask(""""frame":"2015",$rest"""))
         assertEquals("extended", mask(""""frame_effects":["legendary","extendedart"],"frame":"2015",$rest"""))
     }
@@ -55,6 +56,29 @@ class CardTest {
         assertEquals("emblem", mask("""$m15,"layout":"emblem","type_line":"Emblem — Elspeth""""))
     }
 
+    @Test fun `serialized cards have a number plate over their foil`() {
+        val rest = """"frame":"2015","border_color":"black","full_art":true,"textless":true,"layout":"prepare","power":"2","security_stamp":"oval","finishes":["foil"]"""
+        val headliner = card(""""set":"fra","collector_number":"402","promo_types":["serialized","doublerainbow"],$rest""")!!
+        assertEquals(Mask.TEXTLESS_ARCHED, headliner.mask)
+        assertEquals(SerialPlate(48, 786, 155, 47), headliner.serialPlate)
+        assertEquals(Foil.DOUBLE_RAINBOW, headliner.treatments.single().foil)
+        assertTrue(headliner.powerBox != null && headliner.stamp == null)
+        assertNull(card(""""set":"fra","collector_number":"402",$rest""")!!.serialPlate)
+    }
+
+    @Test fun `old frames have the shooting star only in foil`() {
+        fun old(set: String, released: String, finishes: String) =
+            card(""""set":"$set","collector_number":"1","released_at":"$released","frame":"1997","border_color":"black","layout":"normal","finishes":[$finishes]""")!!
+        val both = old("uds", "1999-06-07", """"nonfoil","foil"""")
+        assertEquals(FoilStar.LARGE, both.missingStar(Foil.TRADITIONAL, clean = false))
+        assertNull(both.missingStar(Foil.NONE, clean = false))
+        val foilOnly = old("brr", "2022-11-18", """"foil"""")
+        assertEquals(FoilStar.SMALL, foilOnly.foilStar)
+        // Its own scan shows the star already.
+        assertNull(foilOnly.missingStar(Foil.TRADITIONAL, clean = false))
+        assertNull(old("ice", "1995-06-03", """"nonfoil"""").foilStar)
+    }
+
     @Test fun `showcase cards use the frame of their set`() {
         fun showcase(set: String, border: String) = mask(
             """"collector_number":"300","set":"$set","frame":"2015","border_color":"$border","layout":"normal",""" +
@@ -62,6 +86,7 @@ class CardTest {
         )
         assertEquals("viking", showcase("khm", "black"))
         assertEquals("breaking_news", showcase("otp", "borderless"))
+        assertEquals(Mask.JAPAN_SHOWCASE, mask(""""set":"fra","frame":"2015","border_color":"white","full_art":true,"promo_types":["japanshowcase","fracturefoil"],"layout":"normal","frame_effects":["showcase"]"""))
         // Unknown showcase cards, and known ones with the usual layout, count as ordinary frames.
         assertEquals(Mask.M15, showcase("xyz", "black"))
         assertEquals("borderless_text", showcase("mul", "borderless"))

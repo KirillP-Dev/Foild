@@ -44,7 +44,10 @@ class CardArtist(
         fun layer(side: Card): Layer {
             val clean = attempt("No clean picture") { saved.plainPicture(side) }.onFailure { complete = false }.getOrNull()
             val address = clean ?: side.imageUrl
-            val picture = saved.picture(address).let { if (clean != null && side.plainTwin?.silverBorder == true) withSilverBorder(it) else it }
+            val picture = saved.picture(address)
+                .let { if (clean != null && side.plainTwin?.silverBorder == true) withSilverBorder(it, side) else it }
+                .let { image -> side.missingStar(treatment.foil, clean != null)?.let { withFoilStar(image, it) } ?: image }
+                .let { image -> side.serialPlate?.let { withSerialPlate(image, saved.picture(side.imageUrl), it) } ?: image }
             // Step-and-compleat foil gets its marks drawn only over a picture that has none.
             return Layer(picture, foilMap(side, address, picture, treatment), treatment.foil, marks = clean != null)
         }
@@ -79,9 +82,21 @@ class CardArtist(
         return map
     }
 
-    private fun withSilverBorder(image: Bitmap): Bitmap {
+    private fun withSilverBorder(image: Bitmap, card: Card): Bitmap {
         val pixels = image.pixels()
-        paintBorderSilver(pixels, image.width, image.height)
+        paintBorderSilver(pixels, image.width, image.height, card)
+        return bitmap(pixels, image.width, image.height)
+    }
+
+    private fun withFoilStar(image: Bitmap, star: FoilStar): Bitmap {
+        val pixels = image.pixels()
+        paintFoilStar(pixels, image.width, image.height, star)
+        return bitmap(pixels, image.width, image.height)
+    }
+
+    private fun withSerialPlate(image: Bitmap, scan: Bitmap, plate: SerialPlate): Bitmap {
+        val pixels = image.pixels()
+        paintSerialPlate(pixels, Bitmap.createScaledBitmap(scan, image.width, image.height, true).pixels(), image.width, image.height, plate)
         return bitmap(pixels, image.width, image.height)
     }
 

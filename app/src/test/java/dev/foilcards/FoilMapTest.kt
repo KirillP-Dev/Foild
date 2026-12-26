@@ -172,7 +172,7 @@ class FoilMapTest {
     @Test fun `a black border turns silver but not the art or the bottom strip`() {
         val red = 0xFFC02010.toInt()
         val image = IntArray(672 * 936) { i -> if (i % 672 in 26..645 && i / 672 in 26..860 || i / 672 in 300..310) red else black }
-        paintBorderSilver(image, 672, 936)
+        paintBorderSilver(image, 672, 936, card)
         fun at(x: Int, y: Int) = image[y * 672 + x]
         assertEquals(listOf(0xFFD2D2D2.toInt(), 0xFFD2D2D2.toInt(), red, red, black), listOf(at(5, 500), at(300, 5), at(5, 305), at(300, 500), at(5, 900)))
     }
@@ -184,6 +184,44 @@ class FoilMapTest {
         assertEquals(panel, regions[850 * 672 + 100])
         addFaceMarks(regions, 672, 936, FaceMarks(strip = true))
         assertEquals(0xFF009966.toInt(), regions[850 * 672 + 100])
+    }
+
+    @Test fun `a serial number is bare foil on black`() {
+        val plate = SerialPlate(50, 450, 150, 44)
+        val scan = IntArray(672 * 936) { if (it % 672 in 100..110) 0xFF604060.toInt() else black }
+        val image = IntArray(672 * 936) { 0xFFE0E0E0.toInt() }
+        paintSerialPlate(image, scan, 672, 936, plate)
+        val map = foilMap(image, IntArray(672 * 936) { art }, 672, 936, card.copy(serialPlate = plate), Foil.TRADITIONAL)
+        val (number, ink, rim) = listOf(105, 150, 51).map { map[472 * 672 + it] shr 16 and 255 }
+        assertTrue("$number $ink $rim", number > 200 && ink == 0 && rim > 200)
+    }
+
+    @Test fun `old frames have foil on the frame and star only`() {
+        val paper = IntArray(672 * 936) { 0xFFE0D8C8.toInt() }
+        val regions = IntArray(672 * 936) { if (it / 672 < 300) art else if (it / 672 < 400) frame else panel }
+        val star = card.copy(mask = Mask.CLASSIC_1997, foilStar = FoilStar.SMALL)
+        paintFoilStar(paper, 672, 936, FoilStar.SMALL)
+        val map = foilMap(paper, regions, 672, 936, star, Foil.TRADITIONAL)
+        val open = listOf(100 * 672 + 300, 350 * 672 + 300, 600 * 672 + 300, 833 * 672 + 150).map { map[it] shr 16 and 255 }
+        assertTrue("$open", open[0] == 0 && open[1] > 60 && open[2] == 0 && open[3] > 200)
+    }
+
+    @Test fun `mana symbols on future frames have no foil`() {
+        val paper = IntArray(672 * 936) { 0xFFE0D8C8.toInt() }
+        val future = card.copy(mask = Mask.FUTURE, manaSymbols = 2)
+        val map = foilMap(paper, IntArray(672 * 936) { frame }, 672, 936, future, Foil.TRADITIONAL)
+        val (second, third) = listOf(211 * 672 + 81, 279 * 672 + 74).map { map[it] shr 16 and 255 }
+        assertTrue("$second $third", second == 0 && third > 60)
+    }
+
+    @Test fun `text and mana symbols of the Japan showcase have no foil`() {
+        val paper = 0xFFE0E0E0.toInt()
+        // Stripes as wide as those of letters with an outline.
+        val image = IntArray(672 * 936) { if (it / 672 > 500 && it % 672 % 12 < 7) black else paper }
+        val showcase = card.copy(mask = Mask.JAPAN_SHOWCASE, manaSymbols = 1)
+        val map = foilMap(image, IntArray(672 * 936) { art }, 672, 936, showcase, Foil.FRACTURE)
+        val (symbol, plain, letter) = listOf(70 * 672 + 606, 300 * 672 + 300, 700 * 672 + 309).map { map[it] shr 16 and 255 }
+        assertTrue("$symbol $plain $letter", symbol == 0 && plain > 150 && letter < 40)
     }
 
     @Test fun `old foils have no foil behind the rules text`() {
