@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
 enum class Tuning(val uniform: String) {
     STRENGTH("uStrength"), COLOR("uColor"), SIZE("uSize"), WIDTH("uWidth"), SPEED("uSpeed"), ANGLE("uAngle");
 
-    /** The value for the shader, from a slider that goes from -1 to 1 and is normal in the middle. Amounts go from none to three times as much. */
+    /** The value for the shader, from a slider that goes from -1 to 1. Amounts go from none to three times as much. */
     fun fromSlider(at: Float): Float = when (this) {
         STRENGTH, COLOR, SPEED -> if (at < 0) at else 2 * at
         SIZE, WIDTH -> 3f.pow(at) - 1
@@ -37,11 +37,11 @@ fun tuningsOf(foil: Foil): List<Pair<Tuning, Int>> {
     fun size(name: Int) = Tuning.SIZE to name
     return when (foil) {
         Foil.NONE -> emptyList()
-        Foil.TRADITIONAL, Foil.NEON_INK, Foil.EMBOSSED, Foil.AMPERSAND, Foil.INVISIBLE_INK, Foil.FACET ->
+        Foil.TRADITIONAL, Foil.NEON_INK, Foil.EMBOSSED, Foil.AMPERSAND, Foil.INVISIBLE_INK, Foil.FACET, Foil.FIRST_PLACE ->
             listOf(strength, color, rainbow, speed, angle)
         Foil.SURGE -> listOf(strength, color, size(R.string.tune_streak_size), rainbow, speed, angle)
         Foil.GALAXY, Foil.COSMIC -> listOf(strength, color, size(R.string.tune_star_size), light, speed, angle)
-        Foil.ETCHED, Foil.GOLD, Foil.FIRST_PLACE -> listOf(strength, color, size(R.string.tune_grain_size), light, speed, angle)
+        Foil.ETCHED, Foil.GOLD -> listOf(strength, color, size(R.string.tune_grain_size), light, speed, angle)
         Foil.SILVER, Foil.METAL_CARD, Foil.GILDED, Foil.RAISED, Foil.METALLIC_INK, Foil.METALLIC_LINES ->
             listOf(strength, light, speed)
         Foil.TEXTURED -> listOf(strength, color, size(R.string.tune_rib_spacing), light, speed, angle)

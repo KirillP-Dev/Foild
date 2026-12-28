@@ -47,8 +47,8 @@ object Scryfall {
     fun page(url: String, frames: SpecialFrames): Page {
         val answer = JSONObject(String(request(url, null, explain = true)!!))
         val warnings = answer.optJSONArray("warnings")?.strings().orEmpty()
-        val data = answer.optJSONArray("data")
         // Scryfall explains what is wrong with a query it can't read.
+        val data = answer.optJSONArray("data")
             ?: return Page(emptyList(), 0, null, if (answer.optInt("status") == 404) warnings else warnings + answer.optString("details"))
         val cards = data.objects().mapNotNull { parseCard(it, frames) }
         return Page(cards, answer.optInt("total_cards"), answer.optString("next_page").ifEmpty { null }, warnings)
@@ -120,12 +120,13 @@ object Scryfall {
 
     private fun json(url: String) = file(url)?.let { JSONObject(String(it)) }
 
+    private val SLOWER = Regex("/cards/(search|named|collection)")
     private var nextRequest = 0L
 
     /** Scryfall locks out apps that ask too quickly. It allows two searches a second, and ten of the simpler questions. */
     private fun waitForTurn(url: String) {
         if (!url.startsWith(API)) return
-        val pause = if (Regex("/cards/(search|named|collection)").containsMatchIn(url)) 500 else 100
+        val pause = if (SLOWER.containsMatchIn(url)) 500 else 100
         val turn = synchronized(this) {
             maxOf(System.currentTimeMillis(), nextRequest).also { nextRequest = it + pause }
         }

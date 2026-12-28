@@ -8,10 +8,7 @@ import java.io.File
 import java.io.OutputStream
 import java.util.concurrent.TimeUnit
 
-/**
- * What the app keeps so that it doesn't wait twice for the same thing: the list of test cards, the words of the
- * search help, the large pictures, and foil maps that were worked out before. The HTTP cache keeps everything else.
- */
+/** What the app keeps so that it doesn't wait twice for the same thing. The HTTP cache keeps everything else. */
 class Saved(private val context: Context) {
     private val list = File(context.filesDir, "examples-${EXAMPLES.hashCode()}.json")
     private val words = File(context.filesDir, "words.json")
@@ -28,7 +25,9 @@ class Saved(private val context: Context) {
         return Scryfall.cards(text, EXAMPLES, frames)
     }
 
-    fun refreshExamples() = refresh(list) { Scryfall.collection(EXAMPLES) }
+    /** Reads the answer before it is saved, so that a broken one never replaces a good copy. */
+    fun refreshExamples(frames: SpecialFrames) =
+        refresh(list) { Scryfall.collection(EXAMPLES).also { Scryfall.cards(it, EXAMPLES, frames) } }
 
     fun words(): Words {
         val lists = if (words.exists()) words.readText() else context.assets.readText("words.json")
@@ -61,7 +60,7 @@ class Saved(private val context: Context) {
 
     fun picture(url: String): Bitmap {
         // Most addresses end in the time the picture last changed. Others name the set before the number.
-        val file = File(pictures, "${url.substringAfter("//").substringAfter('/').replace(Regex("[^A-Za-z0-9.]"), "-")}.jpg")
+        val file = File(pictures, "${url.substringAfter("//").substringAfter('/').replace(NOT_IN_FILE_NAMES, "-")}.jpg")
         read(file)?.let { return it }
         val bytes = Scryfall.imageBytes(url)
         val picture = Scryfall.decode(bytes)
@@ -69,7 +68,7 @@ class Saved(private val context: Context) {
         return picture
     }
 
-    /** The logo at this address as SVG, or null when it isn't there. Looks again once a week, so one that was taken down goes away. Offline the old one stays. */
+    /** The logo as SVG, or null when it isn't there. Looks again once a week, so one that was taken down goes away. Offline the old one stays. */
     fun logo(url: String): String? {
         val file = File(logos, url.substringAfterLast('/'))
         if (!old(file.lastModified())) return file.readText().ifEmpty { null }
@@ -87,7 +86,7 @@ class Saved(private val context: Context) {
         if (!file.exists()) keep(file, MOST_MAP_BYTES) { map.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    /** Opens a saved picture and marks it as used, because the ones not used for the longest time are deleted first. */
+    /** Marks the picture as used, because the ones not used for the longest time are deleted first. */
     private fun read(file: File): Bitmap? = BitmapFactory.decodeFile(file.path)?.also { file.setLastModified(System.currentTimeMillis()) }
 
     /** Saves a file that can be made again, and deletes the oldest ones next to it. */
@@ -114,6 +113,7 @@ class Saved(private val context: Context) {
     }
 
     private companion object {
+        val NOT_IN_FILE_NAMES = Regex("[^A-Za-z0-9.]")
         const val MOST_PICTURE_BYTES = 60L shl 20
         const val MOST_MAP_BYTES = 100L shl 20
     }

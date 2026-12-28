@@ -20,7 +20,7 @@ import java.util.concurrent.Executors
 class CardPicture(context: Context, attrs: AttributeSet?) : ShapeableImageView(context, attrs) {
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
-        setMeasuredDimension(width, width * 88 / 63)
+        setMeasuredDimension(width, width * CARD_HEIGHT_MM / CARD_WIDTH_MM)
     }
 }
 
@@ -41,7 +41,7 @@ class CardGrid(private val tileWidth: Int = 0, private val onPick: (Int) -> Unit
     private var list = CardList()
     private var picked = -1
     private var shownCount = 0
-    /** Pictures are kept at the size they are shown in, so that many more fit into memory. */
+    /** Pictures are kept at the size they are shown in. */
     private var pictureWidth = 0
 
     @Suppress("NotifyDataSetChanged") // The whole list is new.

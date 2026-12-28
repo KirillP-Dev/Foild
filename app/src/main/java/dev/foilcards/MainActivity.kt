@@ -80,7 +80,7 @@ class MainActivity : AppCompatActivity() {
     private val later = ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, LinkedBlockingQueue(), ThreadPoolExecutor.DiscardPolicy())
     private var mode = Mode.GALLERY
     private var gallery = CardList()
-    /** The list that the card on the screen comes from. The arrows step through it. */
+    /** The list that the arrows step through. */
     private var showing = CardList()
     private var neonInk = false
     private var sticker = false
@@ -253,7 +253,7 @@ class MainActivity : AppCompatActivity() {
             if (mode == Mode.GALLERY) fillMenu()
             if (showFirst && showing.cards.isEmpty()) show(gallery, 0)
         }
-        later.execute(saved::refreshExamples)
+        later.execute { saved.refreshExamples(frames) }
     }
 
     private fun pick(position: Int) {
@@ -267,7 +267,6 @@ class MainActivity : AppCompatActivity() {
         list.picked = position
         if (menuList() === list) grid.pick(position)
         updateArrows()
-        // The arrows soon get to the end of what is loaded.
         if (position >= list.cards.size - 10) search.more(list)
 
         showInstead(card)
@@ -278,7 +277,6 @@ class MainActivity : AppCompatActivity() {
     private fun showInstead(card: Card) {
         shown = card
         val options = treatmentsOf(card)
-        // Without clearing there is no empty moment between two cards that are ready.
         startLoading(clear = artist.ready(card, options.first()) == null)
         titleName.text = card.name
         titlePrinting.text = card.printing
@@ -403,7 +401,7 @@ class MainActivity : AppCompatActivity() {
         toolButtons.getValue(Tool.TUNE).isEnabled = !tuning.isEmpty
         toolButtons.getValue(Tool.PEEL).isVisible = sticker
         flip.isVisible = twoSided
-        // An open tool stays picked, so its panel is back with the next card that has a use for it.
+        // An open tool stays picked for the next card that has a use for it.
         val tool = open?.takeIf { controlsShown && toolButtons.getValue(it).run { isEnabled && isVisible } }
         for ((each, button) in toolButtons) button.isChecked = each == tool
         for ((each, content) in toolContents) content.isVisible = each == tool

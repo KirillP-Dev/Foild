@@ -161,7 +161,7 @@ class SearchPanel(menu: View, private val saved: Saved, private val frames: Spec
         found = if (page.oneCard) CardList(page.cards, page.next) { lookOf(it) to it.printing } else CardList(page.cards, page.next)
         val count = when {
             page.total == 0 && page.problems.isNotEmpty() -> null
-            page.total == 0 -> context.getString(R.string.nothing_found)
+            page.total == 0 || page.oneCard && page.cards.isEmpty() -> context.getString(R.string.nothing_found)
             page.oneCard -> context.resources.getQuantityString(R.plurals.printings, page.total, page.total, page.cards.first().name)
             else -> context.resources.getQuantityString(R.plurals.cards, page.total, page.total)
         }

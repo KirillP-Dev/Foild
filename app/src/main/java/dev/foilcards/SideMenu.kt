@@ -29,7 +29,6 @@ class SideMenu(context: Context, attrs: AttributeSet?) : DrawerLayout(context, a
             waiting = event.x < border && !isDrawerVisible(GravityCompat.START)
             done = false
         }
-        // The usual drawer follows the finger when the touch starts right at the edge.
         return super.onInterceptTouchEvent(event) || opens(event)
     }
 

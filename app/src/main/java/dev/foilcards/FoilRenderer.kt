@@ -43,10 +43,9 @@ class FoilRenderer(
 
         fun turning(now: Long) = flips > 0 && now - flippedAt < FLIP_NANOS
 
-        /** No two real cards are cut from the foil sheet in the same place. */
+        /** Where the card is cut from the foil sheet. Its strips lean up to 60 degrees from upright. */
         val offsetX = Random.nextFloat() * 100
         val offsetY = Random.nextFloat() * 100
-        /** Strips on the sheet stand upright on the card, or lean up to 60 degrees to either side. */
         val angle = PI.toFloat() * (0.5f + (Random.nextFloat() * 2 - 1) / 3)
     }
 
@@ -72,7 +71,7 @@ class FoilRenderer(
     private var textures = IntArray(4)
     private var width = 1
     private var height = 1
-    /** How much of the lower end is kept free now. It follows [room], so the card glides there. */
+    /** How much of the lower end is kept free now. It follows [room]. */
     private var free = 0f
     private var tiltX = 0f
     private var tiltY = 0f
@@ -129,7 +128,7 @@ class FoilRenderer(
         program = try {
             link(assets.readText("shaders/foil.vert"), assets.readText("shaders/foil.frag"))
         } catch (e: IllegalStateException) {
-            Log.e("Foild", "Shader failed", e)
+            Log.e(LOG_TAG, "Shader failed", e)
             onError()
             0
         }
@@ -190,9 +189,9 @@ class FoilRenderer(
         // Each side is drawn as if it was the front, turned by less than a quarter.
         val flip = if (showsBack) turned - PI.toFloat() else atan2(sin(turned), cos(turned))
         val scale = 0.98f - 0.08f * minOf(1f, abs(leanX) + abs(leanY)) - 0.14f * abs(sin(flip))
-        val cardHeight = minOf(space.toFloat(), width * 88f / 63f) * scale
+        val cardHeight = minOf(space.toFloat(), width.toFloat() * CARD_HEIGHT_MM / CARD_WIDTH_MM) * scale
         glUseProgram(program)
-        glUniform2f(uniform("uFit"), cardHeight * 63f / 88f / width, cardHeight / space)
+        glUniform2f(uniform("uFit"), cardHeight * CARD_WIDTH_MM / CARD_HEIGHT_MM / width, cardHeight / space)
         glUniform2f(uniform("uLean"), leanX, leanY)
         // Turning the card sweeps the light all the way across it.
         glUniform2f(uniform("uTilt"), tiltX - leanX - 1.6f * sin(flip), tiltY - leanY)

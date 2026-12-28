@@ -202,7 +202,7 @@ private fun wordStart(text: String, cursor: Int): Int {
     return start
 }
 
-/** What could come next in the query [text]: first kinds of condition, and after the colon the values that fit. Card names fill up the rest. */
+/** What could come next in the query [text]: kinds of condition, or after the colon the values that fit, and card names. */
 fun suggest(text: String, cursor: Int, words: Words): List<Suggestion> {
     val start = wordStart(text, cursor)
     val word = text.substring(start, cursor)
@@ -269,11 +269,13 @@ fun isName(text: String) = text.split(' ').none { CONDITION.matchEntire(it.trimS
 /** Conditions that set the order and the kind of list. Scryfall doesn't take them inside brackets. */
 private val DISPLAY = Regex("(unique|order|sort|direction|dir|prefer|display|include):\\S*", RegexOption.IGNORE_CASE)
 
+private val WORD = Regex("(?:[^\\s\"]|\"[^\"]*\"?)+")
+/** Scryfall only knows the short form. */
+private val LONG_IDENTITY = Regex("^([(-]*)colou?r-?identity(?=[:=<>])", RegexOption.IGNORE_CASE)
+
 /** What to ask Scryfall for [text]: only printings on paper that come in foil. */
 fun foilQuery(text: String): String {
-    val words = Regex("(?:[^\\s\"]|\"[^\"]*\"?)+").findAll(text).map { it.value }
-        // Easy to mix up, and Scryfall only knows the short forms.
-        .map { it.replace(Regex("^([(-]*)colou?r-?identity(?=[:=<>])", RegexOption.IGNORE_CASE), "$1identity") }.toList()
+    val words = WORD.findAll(text).map { it.value.replace(LONG_IDENTITY, "$1identity") }.toList()
     val (display, conditions) = words.partition { DISPLAY.matches(it) }
     val brackets = if (conditions.isEmpty()) emptyList() else listOf("(${conditions.joinToString(" ")})")
     return (brackets + "(is:foil or is:etched) game:paper" + display).joinToString(" ")

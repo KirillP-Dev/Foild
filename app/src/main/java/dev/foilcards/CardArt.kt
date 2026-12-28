@@ -24,7 +24,7 @@ class CardArt(val card: Layer, val under: Layer?, val back: Layer?) {
     val bytes = listOfNotNull(card, under, back).sumOf { it.image.byteCount + it.map.byteCount }
 }
 
-/** Fetches pictures and works out foil maps. The latest ones stay in memory, so going back to a card takes no time. */
+/** Fetches pictures and works out foil maps. The latest ones stay in memory. */
 class CardArtist(
     private val assets: AssetManager,
     private val saved: Saved,
@@ -44,10 +44,17 @@ class CardArtist(
         fun layer(side: Card): Layer {
             val clean = attempt("No clean picture") { saved.plainPicture(side) }.onFailure { complete = false }.getOrNull()
             val address = clean ?: side.imageUrl
-            val picture = saved.picture(address)
-                .let { if (clean != null && side.plainTwin?.silverBorder == true) withSilverBorder(it, side) else it }
-                .let { image -> side.missingStar(treatment.foil, clean != null)?.let { withFoilStar(image, it) } ?: image }
-                .let { image -> side.serialPlate?.let { withSerialPlate(image, saved.picture(side.imageUrl), it) } ?: image }
+            var picture = saved.picture(address)
+            if (clean != null && side.plainTwin?.silverBorder == true) {
+                picture = picture.repainted { pixels, w, h -> paintBorderSilver(pixels, w, h, side) }
+            }
+            side.missingStar(treatment.foil, clean != null)?.let { star ->
+                picture = picture.repainted { pixels, w, h -> paintFoilStar(pixels, w, h, star) }
+            }
+            side.serialPlate?.let { plate ->
+                val scan = saved.picture(side.imageUrl)
+                picture = picture.repainted { pixels, w, h -> paintSerialPlate(pixels, scan.pixels(w, h), w, h, plate) }
+            }
             // Step-and-compleat foil gets its marks drawn only over a picture that has none.
             return Layer(picture, foilMap(side, address, picture, treatment), treatment.foil, marks = clean != null)
         }
@@ -82,37 +89,16 @@ class CardArtist(
         return map
     }
 
-    private fun withSilverBorder(image: Bitmap, card: Card): Bitmap {
-        val pixels = image.pixels()
-        paintBorderSilver(pixels, image.width, image.height, card)
-        return bitmap(pixels, image.width, image.height)
-    }
-
-    private fun withFoilStar(image: Bitmap, star: FoilStar): Bitmap {
-        val pixels = image.pixels()
-        paintFoilStar(pixels, image.width, image.height, star)
-        return bitmap(pixels, image.width, image.height)
-    }
-
-    private fun withSerialPlate(image: Bitmap, scan: Bitmap, plate: SerialPlate): Bitmap {
-        val pixels = image.pixels()
-        paintSerialPlate(pixels, Bitmap.createScaledBitmap(scan, image.width, image.height, true).pixels(), image.width, image.height, plate)
-        return bitmap(pixels, image.width, image.height)
-    }
-
-    /** The symbol behind the rules text on a card of this size, or null when the app has no picture of it. */
+    /** The symbol behind the rules text, or null when the app has no picture of it. */
     private fun watermark(name: String, w: Int, h: Int): IntArray? {
-        val picture = open("watermarks/$name.png") ?: return null
+        val picture = open("watermarks/$name.webp") ?: return null
         val left = WATERMARK_LEFT * w / PICTURE_WIDTH
         val top = WATERMARK_TOP * h / PICTURE_HEIGHT
         val place = RectF(left, top, left + picture.width * w / PICTURE_WIDTH, top + picture.height * h / PICTURE_HEIGHT)
         return painted(w, h) { drawBitmap(picture, null, place, Paint(Paint.FILTER_BITMAP_FLAG)) }
     }
 
-    private fun picture(path: String, w: Int, h: Int): IntArray? {
-        val picture = open(path) ?: return null
-        return Bitmap.createScaledBitmap(picture, w, h, true).pixels()
-    }
+    private fun picture(path: String, w: Int, h: Int): IntArray? = open(path)?.pixels(w, h)
 
     private fun scattered(path: String, w: Int, h: Int): IntArray? {
         val tile = open(path) ?: return null
@@ -135,6 +121,8 @@ class CardArtist(
     }
 }
 
+private val SHAPE = Regex("<path[^>]* d=\"([^\"]+)\"")
+
 private fun drawLogo(svg: String, logo: Logo, w: Int, h: Int) = painted(w, h) {
     val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     scale(w / PICTURE_WIDTH, h / PICTURE_HEIGHT)
@@ -145,7 +133,7 @@ private fun drawLogo(svg: String, logo: Logo, w: Int, h: Int) = painted(w, h) {
     }
     translate(logo.left, logo.top)
     scale(logo.scaleX, logo.scaleY)
-    for (path in Regex("<path[^>]* d=\"([^\"]+)\"").findAll(svg)) {
+    for (path in SHAPE.findAll(svg)) {
         val shape = try { PathParser.createPathFromPathData(path.groupValues[1]) } catch (e: RuntimeException) { throw IOException("Not a logo", e) }
         drawPath(shape, ink)
     }
@@ -160,4 +148,13 @@ private inline fun painted(w: Int, h: Int, draw: Canvas.() -> Unit): IntArray {
 
 private fun bitmap(pixels: IntArray, w: Int, h: Int) = Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
 
+private inline fun Bitmap.repainted(paint: (IntArray, Int, Int) -> Unit): Bitmap {
+    val pixels = pixels()
+    paint(pixels, width, height)
+    return bitmap(pixels, width, height)
+}
+
 fun Bitmap.pixels() = IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
+
+/** Stretched to this size. */
+fun Bitmap.pixels(w: Int, h: Int) = Bitmap.createScaledBitmap(this, w, h, true).pixels()

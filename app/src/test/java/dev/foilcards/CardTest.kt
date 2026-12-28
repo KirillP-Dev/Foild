@@ -98,7 +98,7 @@ class CardTest {
         val archive = listOf("xs", "s", "m", "l").map { Mask.ARCHIVE_JA + it }
         val picked = names.toSet() - "plain" + Mask.ORDINARY + archive + FAMILIES.values.flatMap { it.masks + listOfNotNull(it.otherwise) }
         for (name in picked - FAMILIES.keys) {
-            assertTrue(name, File(shared, "$name.png").exists())
+            assertTrue(name, File(shared, "$name.webp").exists())
         }
     }
 
@@ -263,7 +263,7 @@ class CardTest {
         assertEquals(Foil.METALLIC_LINES, art.treatments.first().foil)
         // Every card of the set has a picture of its own metallic ink.
         assertEquals("archive/sta_105", art.varnish)
-        for (n in 1..126) assertTrue(File("../../foild-core/assets/patterns/archive/sta_$n.png").exists())
+        for (n in 1..126) assertTrue(File("../../foild-core/assets/patterns/archive/sta_$n.webp").exists())
         val scroll = card(""""set":"soa","lang":"ja","finishes":["foil"],"promo_types":["silverscroll"]""")!!
         assertEquals(listOf(Foil.SILVER), scroll.treatments.map { it.foil })
     }
@@ -306,7 +306,7 @@ class CardTest {
                 """"frame_effects":["showcase"],"type_line":"Legendary Planeswalker — Tibalt"""",
         )!!
         assertEquals(Mask.VIKING_PLANESWALKER, card.mask)
-        assertTrue(File("../../foild-core/assets/masks/${card.mask}.png").exists())
+        assertTrue(File("../../foild-core/assets/masks/${card.mask}.webp").exists())
     }
 
     @Test fun `woodland cards have rainbow spots`() {
