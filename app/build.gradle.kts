@@ -11,8 +11,8 @@ android {
         applicationId = "dev.foilcards"
         minSdk = 26
         targetSdk = 36
-        versionCode = 36
-        versionName = "0.35"
+        versionCode = 37
+        versionName = "0.36"
     }
     // Builds signed with the same key install over each other. debug.keystore isn't in Git: without it, this computer's own test
     // key signs the app.
